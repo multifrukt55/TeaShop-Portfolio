@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "skipLibCheck": false,
+    "noEmit": false,
+    "noEmitOnError": true,
+    "rootDir": "."
+  },
+  "include": ["api/**/*.ts", "server/**/*.ts"]
+}

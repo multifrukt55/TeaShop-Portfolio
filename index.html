@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Демонстрационный каркас магазина в Telegram" />
+    <title>Магазин · демо</title>
+    <style>
+      #startup { box-sizing: border-box; max-width: 38rem; margin: 2rem auto; padding: 1.5rem; font: 16px/1.5 system-ui, sans-serif; color: #243c30; background: #faf7ee; border: 1px solid #b6bcb0; border-radius: 12px; }
+      #startup[hidden] { display: none; }
+      #startup button { padding: .6rem 1rem; font: inherit; cursor: pointer; }
+      #startup-code { overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <section id="startup" role="status" aria-live="polite">
+      <h1 id="startup-title">Открываем магазин…</h1>
+      <p id="startup-message">Загружаем приложение. Если ожидание затянется, здесь появится результат проверки.</p>
+      <p id="startup-code"></p>
+      <button type="button" onclick="window.location.reload()">Повторить загрузку</button>
+      <noscript>Для запуска магазина необходимо включить JavaScript.</noscript>
+    </section>
+    <div id="root"></div>
+    <!-- Classic bootstrap runs before SDK and module loading, even if the React bundle cannot be parsed. -->
+    <script id="startup-bootstrap">
+      (function () {
+        var app = 'waiting';
+        var sdk = 'loading';
+        var ready = 'waiting';
+        var failed = false;
+        var waiting = [];
+        var settled = false;
+        var panel = document.getElementById('startup');
+        var title = document.getElementById('startup-title');
+        var message = document.getElementById('startup-message');
+        var code = document.getElementById('startup-code');
+        function display() {
+          code.textContent = 'APP: ' + app + ' · SDK: ' + sdk + ' · READY: ' + ready;
+          panel.hidden = app === 'ready' && sdk === 'loaded' && !failed;
+          if (failed) {
+            title.textContent = 'Не удалось запустить магазин';
+            message.textContent = 'Повторите загрузку. Если ошибка повторяется, сообщите владельцу только код ниже и версии iOS/Telegram.';
+          } else if (sdk !== 'loading' && sdk !== 'loaded') {
+            title.textContent = 'Telegram SDK недоступен';
+            message.textContent = 'Доступен браузерный деморежим. Повторите загрузку для запуска внутри Telegram.';
+          }
+        }
+        function fail(stage) {
+          if (failed) return;
+          failed = true;
+          app = stage;
+          clearTimeout(appTimer);
+          document.getElementById('root').hidden = true;
+          display();
+        }
+        function settleSdk() {
+          if (settled) return;
+          settled = true;
+          clearTimeout(sdkTimer);
+          waiting.forEach(function (callback) { callback(); });
+          waiting = [];
+        }
+        function sdkLoaded() {
+          if (sdk === 'loading') sdk = 'loaded';
+          ready = 'sent';
+          display();
+          settleSdk();
+        }
+        function sdkFailed() {
+          if (sdk === 'loading') sdk = 'load-error';
+          display();
+          settleSdk();
+        }
+        var sdkTimer = setTimeout(function () {
+          sdk = 'timeout';
+          display();
+          settleSdk();
+        }, 8000);
+        var appTimer = setTimeout(function () { fail('startup-timeout'); }, 20000);
+        window.TeaShopStartup = {
+          sdkLoaded: sdkLoaded,
+          sdkFailed: sdkFailed,
+          sdkReadyFailed: function () { sdk = 'loaded'; ready = 'error'; fail('telegram-ready-error'); settleSdk(); },
+          whenSdkSettled: function (callback) { if (settled) callback(); else waiting.push(callback); },
+          modules: function () { if (!failed) { app = 'modules'; display(); } },
+          rendering: function () { if (failed) return false; app = 'rendering'; display(); return true; },
+          mounted: function () { if (!failed) { app = 'ready'; clearTimeout(appTimer); display(); } },
+          moduleFailed: function () { fail('module-error'); },
+          reactFailed: function () { fail('react-error'); }
+        };
+        window.addEventListener('error', function (event) {
+          var target = event.target;
+          if (target && (target.id === 'telegram-sdk' || target.id === 'telegram-bootstrap')) { sdkFailed(); return; }
+          if (target && target.tagName === 'SCRIPT') fail('script-load-error');
+          else if (target && target.tagName === 'LINK' && target.rel === 'stylesheet') fail('style-load-error');
+          else if (target === window) fail('javascript-error');
+        }, true);
+        window.addEventListener('unhandledrejection', function () { fail('unhandled-rejection'); });
+        // Never read error messages, stacks, URL/hash, initData or rejection values.
+        display();
+      })();
+    </script>
+    <script id="telegram-bootstrap" async src="/telegram-bootstrap.js"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
